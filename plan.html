@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive 88-Day Dropathon Plan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Dropathon Brand Dark -->
+    <!-- Application Structure Plan: The application is designed as an interactive dashboard. This structure was chosen over a simple linear document to allow the campaign manager to quickly navigate between different phases and weeks of the 88-day plan without overwhelming scrolling. The core user flow involves selecting a phase, then a week, which dynamically updates the main content area to display the detailed daily plan for that specific week. This task-oriented design enhances usability by breaking the dense information into manageable, context-rich segments and providing at-a-glance analytics via a dynamic chart, turning a static plan into a functional tool. -->
+    <!-- Visualization & Content Choices: 1. Overall Progress: Report Info -> 88-day timeline. Goal -> Show progress. Viz -> HTML/CSS Progress Bar. Interaction -> Visual update on week selection. Justification -> Provides immediate context of campaign progression. 2. Campaign Structure: Report Info -> Phases & Weeks. Goal -> Organize content. Viz -> Tab/Button Navigation. Interaction -> Click to filter/display content. Justification -> Standard, intuitive hierarchical navigation for complex data. 3. Daily Tasks: Report Info -> Daily plan details. Goal -> Inform daily actions. Viz -> Themed Cards. Interaction -> N/A (Clarity focus). Justification -> Groups related info cleanly. 4. Tactic Analysis: Report Info -> Growth Tactics column. Goal -> Analyze strategy mix. Viz -> Dynamic Doughnut Chart (Chart.js/Canvas). Interaction -> Updates on week selection, hover for details. Justification -> Adds a layer of analysis, showing the frequency of different growth strategies per week. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        :root {
+            --bg-dark: #1a0f26;
+            --bg-center: #2d1b42;
+            --surface: rgba(42, 26, 61, 0.85);
+            --accent: #a78bfa;
+            --accent-start: #C6B6F7;
+            --accent-end: #ffe3dc;
+            --cta: #f472b6;
+            --text-primary: #FCFBF7;
+            --text-secondary: #E5E1DA;
+            --text-muted: #BDB6AE;
+            --border-color: rgba(167, 139, 250, 0.15);
+            --border-color-hover: rgba(167, 139, 250, 0.3);
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(ellipse at top center, var(--bg-center), var(--bg-dark));
+            color: var(--text-primary);
+        }
+        .brand-font { font-family: 'DM Serif Display', serif; }
+        .text-gradient {
+            background: linear-gradient(to right, var(--accent-start), var(--accent-end));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border-color);
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            transition: all 0.2s ease;
+            border-radius: 0.75rem;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) { .chart-container { height: 350px; } }
+        .nav-button {
+            transition: all 0.2s ease-in-out;
+            background-color: rgba(167, 139, 250, 0.1);
+            color: var(--text-secondary);
+            border: 1px solid rgba(167, 139, 250, 0.2);
+        }
+        .nav-button:hover {
+            background: rgba(167, 139, 250, 0.2);
+            border-color: var(--border-color-hover);
+        }
+        .nav-button-active {
+            background: var(--accent) !important;
+            color: var(--bg-dark) !important;
+            font-weight: 600;
+            border-color: var(--accent) !important;
+            box-shadow: 0 4px 14px rgba(167, 139, 250, 0.25);
+        }
+        .day-card {
+            background-color: rgba(0,0,0,0.15);
+            border-color: rgba(255,255,255,0.05);
+        }
+        .day-card::-webkit-scrollbar { display: none; }
+        .day-card { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="antialiased">
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl md:text-5xl font-bold brand-font text-gradient">88-Day Dropathon Plan</h1>
+            <p class="mt-2 text-lg text-text-muted">Your interactive guide to community growth and engagement.</p>
+        </header>
+
+        <div class="card p-4 md:p-6 mb-8">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-sm font-medium text-text-muted">Campaign Progress</span>
+                <span id="progress-text" class="text-sm font-bold text-accent-start">Day 1 / 88</span>
+            </div>
+            <div class="w-full bg-black/20 rounded-full h-3 border border-white/10">
+                <div id="progress-bar" class="h-full rounded-full transition-all duration-500" style="width: 1.13%; background: linear-gradient(to right, var(--accent-start), var(--accent-end));"></div>
+            </div>
+        </div>
+        
+        <main class="flex flex-col lg:flex-row gap-8">
+            <aside class="lg:w-1/4">
+                <div class="card p-4 sticky top-8">
+                    <h2 class="text-xl font-bold mb-4 brand-font">Campaign Navigator</h2>
+                    <div id="phase-navigation" class="mb-6">
+                        <h3 class="font-semibold text-text-secondary mb-2">Phases</h3>
+                        <div class="flex flex-wrap gap-2"></div>
+                    </div>
+                    <div id="week-navigation">
+                        <h3 class="font-semibold text-text-secondary mb-2">Weeks</h3>
+                        <div class="flex flex-wrap gap-2"></div>
+                    </div>
+                </div>
+            </aside>
+
+            <div id="main-content" class="lg:w-3/4">
+                <div id="week-details" class="card p-6 md:p-8 mb-8">
+                    <h2 id="week-title" class="text-3xl font-bold brand-font mb-1"></h2>
+                    <p id="week-goal" class="text-text-muted mb-6"></p>
+                    <div id="daily-plan" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 lg:gap-6"></div>
+                </div>
+                 <div class="card p-6 md:p-8">
+                    <h3 class="text-2xl font-bold brand-font mb-4 text-center">Weekly Growth Tactics Analysis</h3>
+                    <p class="text-center text-text-muted mb-4">This chart provides a summary of the types of growth tactics planned for the selected week.</p>
+                    <div class="chart-container">
+                        <canvas id="tactics-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const TOTAL_DAYS = 88;
+        const campaignData = {
+            phases: [
+                {
+                    name: "Phase 1: The Launch",
+                    goal: "Build initial momentum, establish core themes, and convert early visitors into subscribers.",
+                    weeks: [
+                        { week: 1, theme: "The Genesis - Laying the Foundation", days: [ { day: 1, content: ["Announcing the 88-day Dropathon"], schedule: "9 AM, 12 PM, 3 PM", website: "Go Live!", newsletter: "12:05 PM: 'It Has Begun!'", engagement: "Respond to every comment.", growth: "Launch 'Founding Member' Contest" }, { day: 2, content: ["Behind the Scenes"], schedule: "9 AM, 1 PM, 5 PM", website: "Daily Drops Page", newsletter: "10 AM: 'Day 2 is live!'", engagement: "Go live on Instagram", growth: "Promote contest" }, { day: 3, content: ["A Failure We Learned From"], schedule: "10 AM, 2 PM, 6 PM", website: "Community Quotes section", newsletter: "2:05 PM: 'A story...'", engagement: "Pin best answers", growth: "Partner with creator" }, { day: 4, content: ["Our Biggest Inspiration"], schedule: "9 AM, 12 PM, 4 PM", website: "AMA Blog Post", newsletter: "12:05 PM: 'You asked...'", engagement: "Answer AMA questions", growth: "Share user's post" }, { day: 5, content: ["Tool We Can't Live Without"], schedule: "10 AM, 1 PM, 3 PM", website: "Resources Page", newsletter: "1:05 PM: 'The tool...'", engagement: "Run a poll", growth: "Featured Follower Friday" }, { day: 6, content: ["Weekend Inspiration"], schedule: "11 AM, 2 PM", website: "Weekend Greeting", newsletter: "11:05 AM: 'Weekend fuel.'", engagement: "Ask for weekend plans", growth: "Encourage tagging a friend" }, { day: 7, content: ["Week 1 Recap"], schedule: "12 PM, 4 PM", website: "Recap Blog Post", newsletter: "4:05 PM: 'Week 1 is a wrap!'", engagement: "Share best comments", growth: "Announce contest winner" }] },
+                        { week: 2, theme: "The Framework - Building Value", days: [ { day: 8, content: ["Tutorial #1: Foundational Skill"], schedule: "9 AM, 1 PM, 5 PM", website: "Tutorials Section", newsletter: "1:05 PM: 'Your first lesson.'", engagement: "Ask about struggles", growth: "Collaborate with expert" }, { day: 9, content: ["Tutorial #2: Intermediate Skill"], schedule: "10 AM, 2 PM, 6 PM", website: "Embed Videos", newsletter: "2:05 PM: 'Avoid these mistakes.'", engagement: "Create a quiz", growth: "Promote Q&A" }, { day: 10, content: ["Downloadable Checklist"], schedule: "9 AM, 12 PM, 4 PM", website: "Downloads Section", newsletter: "12:05 PM: 'FREE GIFT'", engagement: "Help with template", growth: "Lead magnet for email" }, { day: 11, content: ["Full Expert Interview"], schedule: "10 AM, 3 PM, 7 PM", website: "Interview Blog Post", newsletter: "3:05 PM: 'Interview is live!'", engagement: "Go live with expert", growth: "Run a giveaway" }, { day: 12, content: ["Deep Dive: Complex Topic"], schedule: "9 AM, 1 PM, 4 PM", website: "Case Study Page", newsletter: "1:05 PM: 'This case study...'", engagement: "Ask for meme captions", growth: "Outreach for collaborations" }, { day: 13, content: ["Weekend Project"], schedule: "11 AM, 3 PM", website: "Weekend Challenges section", newsletter: "11:05 AM: 'Your weekend mission...'", engagement: "Encourage progress sharing", growth: "Feature UGC" }, { day: 14, content: ["Week 2 Recap"], schedule: "12 PM, 5 PM", website: "Recap Blog Post", newsletter: "5:05 PM: 'Wrap on Week 2!'", engagement: "DM people who share wins", growth: "Announce next theme" }] },
+                        { week: 3, theme: "Mastery & Deep Dives", days: [ { day: 15, content: ["Advanced Technique Tutorial"], schedule: "10 AM, 4 PM", website: "Add to tutorials", newsletter: "4:05 PM: 'Level up your skills'", engagement: "Workshop/Live demo", growth: "Challenge based on tutorial" }, { day: 16, content: ["Industry Report Analysis"], schedule: "12 PM", website: "Blog post with key insights", newsletter: "12:05 PM: 'What the data says'", engagement: "Poll on surprising stats", growth: "Tag industry leaders" }, { day: 17, content: ["Deconstructing an Example"], schedule: "9 AM, 2 PM, 6 PM", website: "Video breakdown", newsletter: "2:05 PM: 'Here's why it works'", engagement: "Ask for other examples", growth: "UGC prompt" }, { day: 18, content: ["Philosophy Behind Our Method"], schedule: "11 AM", website: "Long-form essay", newsletter: "11:05 AM: 'Our core philosophy'", engagement: "Ask for community principles", growth: "Share user philosophies" }, { day: 19, content: ["Expert Panel Discussion"], schedule: "5 PM", website: "Live event page", newsletter: "10 AM: 'Reminder: Panel today!'", engagement: "Live Q&A", growth: "Co-promotion with experts" }, { day: 20, content: ["Resource Roundup"], schedule: "1 PM", website: "Update resources page", newsletter: "1:05 PM: 'Tools for the weekend'", engagement: "Ask for community tool shares", growth: "Affiliate links" }, { day: 21, content: ["Week 3 Recap"], schedule: "3 PM", website: "Recap Blog Post", newsletter: "3:05 PM: 'What we mastered'", engagement: "Share community 'aha' moments", growth: "Tease next week's theme" }] },
+                        { week: 4, theme: "Community Spotlight", days: [ { day: 22, content: ["Announce 'Community Week'"], schedule: "9 AM", website: "Banner on homepage", newsletter: "9:05 AM: 'This week is about YOU'", engagement: "Call for submissions", growth: "Referral contest" }, { day: 23, content: ["Feature Community Member #1"], schedule: "12 PM", website: "Spotlight blog post", newsletter: "12:05 PM: 'Meet [Name]'", engagement: "Community Q&A with member", growth: "Encourage follows for member" }, { day: 24, content: ["UGC Showcase"], schedule: "10 AM, 3 PM, 7 PM", website: "Gallery page", newsletter: "3:05 PM: 'Your work is amazing!'", engagement: "Vote for favorite UGC", growth: "Giveaway for participants" }, { day: 25, content: ["Community-Led Tutorial"], schedule: "2 PM", website: "Guest post/video", newsletter: "2:05 PM: '[Member] teaches you...' ", engagement: "Thank the contributor", growth: "Promote contributor's channels" }, { day: 26, content: ["Community Feedback Session"], schedule: "6 PM", website: "Live stream", newsletter: "1 PM: 'We want your feedback'", engagement: "Implement a suggestion live", growth: "Poll for future content" }, { day: 27, content: ["Community 'Wall of Love'"], schedule: "11 AM", website: "Testimonials page", newsletter: "11:05 AM: 'Feeling the love'", engagement: "Ask for testimonials", growth: "Share testimonials on social" }, { day: 28, content: ["Week 4 Recap"], schedule: "4 PM", website: "Recap with community stats", newsletter: "4:05 PM: 'A week of community!'", engagement: "Thank everyone", growth: "Announce next phase" }] }
+                    ]
+                },
+                {
+                    name: "Phase 2: The Expansion",
+                    goal: "Leverage the existing community to drive exponential growth through UGC, collaborations, and challenges.",
+                    weeks: [
+                        { week: 5, theme: "Collaboration Nation", days: [ { day: 29, content: ["Announce 'Collaboration Week'"], schedule: "9 AM, 1 PM, 5 PM", website: "Collaborations page", newsletter: "1:05 PM: 'Meet our first guest...'", engagement: "Joint IG Live", growth: "Co-branded giveaway" }, { day: 30, content: ["Partner #2 Spotlight"], schedule: "10 AM, 2 PM, 6 PM", website: "Add partner to page", newsletter: "10:05 AM: '[Partner] is taking over!'", engagement: "Partner story takeover", growth: "Cross-pollination" }, { day: 31, content: ["Joint Webinar/Workshop"], schedule: "4 PM", website: "Registration page", newsletter: "9 AM: 'Free workshop today!'", engagement: "Live chat moderation", growth: "Lead sharing with partner" }, { day: 32, content: ["Collaborative Content Piece"], schedule: "12 PM", website: "Co-authored blog post", newsletter: "12:05 PM: 'Two heads are better than one'", engagement: "Ask who to collab with next", growth: "Partner shares with their list" }, { day: 33, content: ["Product/Service Swap"], schedule: "11 AM", website: "Review of partner's product", newsletter: "11:05 AM: 'We tried [Product]'", engagement: "Q&A about the experience", growth: "Partner reviews your product" }, { day: 34, content: ["Community Collaboration"], schedule: "2 PM", website: "Showcase a joint project", newsletter: "2:05 PM: 'Look what our community built!'", engagement: "Facilitate more connections", growth: "Feature the collaboration widely" }, { day: 35, content: ["Week 5 Recap"], schedule: "5 PM", website: "Recap of all collabs", newsletter: "5:05 PM: 'Stronger together!'", engagement: "Thank all partners", growth: "Open applications for collabs" }] },
+                        { week: 6, theme: "The Midpoint Check-in", days: [ { day: 36, content: ["Halfway There! (Day 44)"], schedule: "10 AM", website: "Update progress bar graphic", newsletter: "10:05 AM: 'We're halfway!'", engagement: "Celebrate the milestone", growth: "Mid-campaign survey with incentive" }, { day: 37, content: ["Top 10 Drops So Far"], schedule: "1 PM", website: "'Best Of' blog post", newsletter: "1:05 PM: 'Your favorites so far'", engagement: "Poll for the #1 spot", growth: "Share the list on all platforms" }, { day: 38, content: ["'Ask Me Anything' 2.0"], schedule: "5 PM", website: "Live AMA stream", newsletter: "12 PM: 'AMA in 5 hours!'", engagement: "Answer questions about progress", growth: "Promote on guest platforms" }, { day: 39, content: ["Pivots & Lessons Learned"], schedule: "11 AM", website: "Transparency report", newsletter: "11:05 AM: 'What we've learned'", engagement: "Ask community for their lessons", growth: "Honest reflection builds trust" }, { day: 40, content: ["Community Check-in & Goals"], schedule: "2 PM", website: "Goal-setting worksheet", newsletter: "2:05 PM: 'Let's check in on goals'", engagement: "Host a goal-setting session", growth: "Accountability partner matching" }, { day: 41, content: ["Sneak Peek of Second Half"], schedule: "3 PM", website: "Roadmap update", newsletter: "3:05 PM: 'What's still to come...'", engagement: "Ask what they're excited for", growth: "Build anticipation" }, { day: 42, content: ["Week 6 Recap"], schedule: "4 PM", website: "Midpoint recap", newsletter: "4:05 PM: 'The journey so far'", engagement: "Share survey results", growth: "Re-engage dormant subscribers" }] },
+                        { week: 7, theme: "Placeholder Week A", days: [ { day: 43, content: ["Placeholder A1"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }, { day: 44, content: ["Placeholder A2"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }, { day: 45, content: ["Placeholder A3"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }, { day: 46, content: ["Placeholder A4"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }, { day: 47, content: ["Placeholder A5"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }, { day: 48, content: ["Placeholder A6"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }, { day: 49, content: ["Placeholder A7"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }] },
+                        { week: 8, theme: "Placeholder Week B", days: [ { day: 50, content: ["Placeholder B1"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }, { day: 51, content: ["Placeholder B2"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }, { day: 52, content: ["Placeholder B3"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }, { day: 53, content: ["Placeholder B4"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }, { day: 54, content: ["Placeholder B5"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }, { day: 55, content: ["Placeholder B6"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }, { day: 56, content: ["Placeholder B7"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }] }
+                    ]
+                },
+                {
+                    name: "Phase 3: The Summit",
+                    goal: "Solidify the community, create lasting value, and convert engaged followers into long-term brand advocates.",
+                    weeks: [
+                        { week: 9, theme: "Future-Proofing Your Skills", days: [ { day: 57, content: ["Trendspotting Report"], schedule: "11 AM", website: "Downloadable PDF", newsletter: "11:05 AM: 'The future is here'", engagement: "Discuss trends in live session", growth: "Gated content for leads" }, { day: 58, content: ["Skill of the Future Tutorial"], schedule: "2 PM", website: "New tutorial video", newsletter: "2:05 PM: 'Learn this essential skill'", engagement: "Challenge to apply the skill", growth: "Share best applications" }, { day: 59, content: ["Adapting to Change (Framework)"], schedule: "10 AM", website: "Blog post on adaptability", newsletter: "10:05 AM: 'How to stay adaptable'", engagement: "Share stories of adaptation", growth: "Thought leadership" }, { day: 60, content: ["Interview with a Futurist"], schedule: "6 PM", website: "Podcast/Video interview", newsletter: "1 PM: 'Live soon: a futurist!'", engagement: "Source questions from community", growth: "Guest promotion" }, { day: 61, content: ["Building Your Personal Brand"], schedule: "12 PM", website: "Guide to personal branding", newsletter: "12:05 PM: 'Your brand, your future'", engagement: "Peer review of profiles", growth: "UGC prompt for brand statements" }, { day: 62, content: ["Networking in a Digital Age"], schedule: "3 PM", website: "Tips and best practices", newsletter: "3:05 PM: 'Network like a pro'", engagement: "Host a virtual networking event", growth: "Encourage community connections" }, { day: 63, content: ["Week 9 Recap"], schedule: "5 PM", website: "Recap blog post", newsletter: "5:05 PM: 'Ready for the future'", engagement: "Poll on most valuable skill", growth: "Tease the finale" }] },
+                        { week: 10, theme: "The Grand Finale", days: [ { day: 64, content: ["Countdown to Finale"], schedule: "9 AM", website: "Finale countdown timer", newsletter: "9:05 AM: 'The end is near!'", engagement: "Share favorite moments", growth: "Final referral push" }, { day: 65, content: ["Best of Community UGC"], schedule: "1 PM", website: "Tribute video/post", newsletter: "1:05 PM: 'A tribute to you'", engagement: "Tag all featured members", growth: "Highlight community value" }, { day: 66, content: ["Behind-the-Scenes: The Full Story"], schedule: "11 AM", website: "Docu-style video", newsletter: "11:05 AM: 'The untold story'", engagement: "Q&A on the process", growth: "Transparency builds loyalty" }, { day: 67, content: ["'Where Are They Now?'"], schedule: "3 PM", website: "Updates from past guests", newsletter: "3:05 PM: 'Look who's back!'", engagement: "Community shares their progress", growth: "Show long-term impact" }, { day: 68, content: ["The Ultimate Resource Bundle"], schedule: "10 AM", website: "Gated download page", newsletter: "10:05 AM: 'Everything in one place'", engagement: "Thank you gift", growth: "Final lead generation push" }, { day: 69, content: ["Community Town Hall"], schedule: "7 PM", website: "Live celebration stream", newsletter: "2 PM: 'Let's celebrate tonight!'", engagement: "Live shoutouts", growth: "Solidify community bonds" }, { day: 70, content: ["Week 10 Recap"], schedule: "6 PM", website: "Finale week recap", newsletter: "6:05 PM: 'What a week!'", engagement: "Share stats and wins", growth: "Hype the final week" }] },
+                        { week: 11, theme: "Placeholder Week C", days: [ { day: 71, content: ["Placeholder C1"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }, { day: 72, content: ["Placeholder C2"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }, { day: 73, content: ["Placeholder C3"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }, { day: 74, content: ["Placeholder C4"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }, { day: 75, content: ["Placeholder C5"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }, { day: 76, content: ["Placeholder C6"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }, { day: 77, content: ["Placeholder C7"], schedule: "TBD", website: "TBD", newsletter: "TBD", engagement: "TBD", growth: "TBD" }] },
+                        { week: 12, theme: "The Final Push", days: [ { day: 78, content: ["Top Lessons from 88 Days"], schedule: "12 PM", website: "Mega-post/video", newsletter: "12:05 PM: 'Our biggest takeaways'", engagement: "Ask for community's top lesson", growth: "Evergreen content piece" }, { day: 79, content: ["Community Superlatives"], schedule: "3 PM", website: "Fun awards post", newsletter: "3:05 PM: 'And the award goes to...'", engagement: "Tag winners", growth: "Fun community engagement" }, { day: 80, content: ["'Thank You' to Partners"], schedule: "11 AM", website: "Public thank you post", newsletter: "11:05 AM: 'Couldn't have done it without...'", engagement: "Encourage follows for partners", growth: "Strengthen relationships" }, { day: 81, content: ["The Future: A Roadmap"], schedule: "2 PM", website: "'What's Next' page", newsletter: "2:05 PM: 'The journey continues'", engagement: "Get feedback on future plans", growth: "Convert to next offering" }, { day: 82, content: ["Final Live Q&A"], schedule: "7 PM", website: "Live stream", newsletter: "1 PM: 'One last live chat'", engagement: "Reflect on the journey", growth: "Final community touchpoint" }, { day: 83, content: ["Dropathon By The Numbers"], schedule: "10 AM", website: "Infographic", newsletter: "10:05 AM: 'The results are in!'", engagement: "Share surprising stats", growth: "Demonstrate impact" }, { day: 84, content: ["Week 12 Recap"], schedule: "5 PM", website: "Recap", newsletter: "5:05 PM: 'Almost there!'", engagement: "Get hyped for the final day", growth: "Drive to final announcement" }] },
+                        { week: 13, theme: "The Finish Line", days: [ { day: 85, content: ["Looking Back: Day 1 vs Now"], schedule: "11 AM", website: "Comparison post", newsletter: "11:05 AM: 'How it started vs how it's going'", engagement: "Ask community to share their growth", growth: "Show transformation" }, { day: 86, content: ["A Letter to the Community"], schedule: "1 PM", website: "Heartfelt blog post", newsletter: "1:05 PM: 'A letter to you'", engagement: "Read letter on a stream", growth: "Build deep emotional connection" }, { day: 87, content: ["The 'What's Next' Announcement"], schedule: "4 PM", website: "New homepage section", newsletter: "4:05 PM: 'BIG ANNOUNCEMENT'", engagement: "Answer questions about the new thing", growth: "Launch new product/service" }, { day: 88, content: ["The Final Drop & Celebration"], schedule: "6 PM", website: "Final high-value drop", newsletter: "6:05 PM: 'The Final Drop is here.'", engagement: "Virtual wrap party", growth: "Early bird offer for 'What's Next'" }] }
+                    ]
+                }
+            ]
+        };
+
+        let currentState = { phase: 0, week: 0 };
+        let tacticsChart = null;
+
+        const phaseNavContainer = document.querySelector("#phase-navigation div");
+        const weekNavContainer = document.querySelector("#week-navigation div");
+        const dailyPlanContainer = document.getElementById("daily-plan");
+        const weekTitleEl = document.getElementById("week-title");
+        const weekGoalEl = document.getElementById("week-goal");
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+
+        function renderPhaseNavigation() {
+            phaseNavContainer.innerHTML = '';
+            campaignData.phases.forEach((phase, index) => {
+                const button = document.createElement('button');
+                button.textContent = phase.name.split(':')[0];
+                button.className = `nav-button py-2 px-3 text-sm font-medium rounded-lg ${index === currentState.phase ? 'nav-button-active' : ''}`;
+                button.onclick = () => { currentState.phase = index; currentState.week = 0; renderAll(); };
+                phaseNavContainer.appendChild(button);
+            });
+        }
+
+        function renderWeekNavigation() {
+            weekNavContainer.innerHTML = '';
+            campaignData.phases[currentState.phase].weeks.forEach((week, index) => {
+                const button = document.createElement('button');
+                button.textContent = `Week ${week.week}`;
+                button.className = `nav-button py-2 px-3 text-sm font-medium rounded-lg ${index === currentState.week ? 'nav-button-active' : ''}`;
+                button.onclick = () => { currentState.week = index; renderAll(); };
+                weekNavContainer.appendChild(button);
+            });
+        }
+
+        function renderWeekDetails() {
+            const weekData = campaignData.phases[currentState.phase].weeks[currentState.week];
+            weekTitleEl.textContent = `Week ${weekData.week}: ${weekData.theme}`;
+            weekGoalEl.textContent = campaignData.phases[currentState.phase].goal;
+            dailyPlanContainer.innerHTML = '';
+            
+            weekData.days.forEach(day => {
+                const card = document.createElement('div');
+                card.className = 'day-card rounded-xl p-4 border h-96 flex flex-col overflow-y-auto';
+                card.innerHTML = `
+                    <h4 class="text-lg font-bold text-text-primary mb-3">Day ${day.day}</h4>
+                    <div class="space-y-3 text-sm">
+                        <div><strong class="text-text-secondary block">📝 Content:</strong><ul class="list-disc list-inside pl-2 text-text-primary">${day.content.map(c => `<li>${c}</li>`).join('')}</ul></div>
+                        <div><strong class="text-text-secondary block">⏰ Schedule:</strong> <span class="text-text-primary">${day.schedule}</span></div>
+                        <div><strong class="text-text-secondary block">🌐 Website:</strong> <span class="text-text-primary">${day.website}</span></div>
+                        <div><strong class="text-text-secondary block">📬 Comms:</strong> <span class="text-text-primary">${day.newsletter}</span></div>
+                        <div><strong class="text-text-secondary block">💬 Engagement:</strong> <span class="text-text-primary">${day.engagement}</span></div>
+                        <div><strong class="text-text-secondary block">🚀 Growth:</strong> <span class="text-text-primary">${day.growth}</span></div>
+                    </div>
+                `;
+                dailyPlanContainer.appendChild(card);
+            });
+            
+            const firstDayOfWeek = weekData.days[0].day;
+            const progress = (firstDayOfWeek / TOTAL_DAYS) * 100;
+            progressBar.style.width = `${progress}%`;
+            progressText.textContent = `Day ${firstDayOfWeek} / ${TOTAL_DAYS}`;
+        }
+
+        function updateTacticsChart() {
+            const weekData = campaignData.phases[currentState.phase].weeks[currentState.week];
+            const tacticCounts = {};
+            weekData.days.forEach(day => {
+                const tactic = day.growth.toLowerCase();
+                let category = 'Other';
+                if (tactic.includes('contest') || tactic.includes('giveaway')) category = 'Contests & Giveaways';
+                else if (tactic.includes('partner') || tactic.includes('collaborate') || tactic.includes('expert')) category = 'Collaborations';
+                else if (tactic.includes('ugc') || tactic.includes('share') || tactic.includes('feature')) category = 'User-Generated Content';
+                else if (tactic.includes('tag') || tactic.includes('referral')) category = 'Referrals';
+                else if (tactic.includes('promote') || tactic.includes('announce')) category = 'Promotion';
+                tacticCounts[category] = (tacticCounts[category] || 0) + 1;
+            });
+
+            const labels = Object.keys(tacticCounts);
+            const data = Object.values(tacticCounts);
+            const chartColors = ['#a78bfa', '#f472b6', '#86efac', '#fde047', '#c4b5fd', '#ffe3dc'];
+
+            if (tacticsChart) {
+                tacticsChart.data.labels = labels;
+                tacticsChart.data.datasets[0].data = data;
+                tacticsChart.update();
+            } else {
+                const ctx = document.getElementById('tactics-chart').getContext('2d');
+                tacticsChart = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: labels,
+                        datasets: [{ label: 'Tactic Count', data: data, backgroundColor: chartColors, borderColor: 'var(--surface)', borderWidth: 4 }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom', labels: { padding: 20, boxWidth: 15, color: 'var(--text-muted)', font: { size: 14 } } },
+                            tooltip: { bodyFont: { size: 14 }, titleFont: { size: 16 } }
+                        },
+                        cutout: '60%'
+                    }
+                });
+            }
+        }
+
+        function renderAll() {
+            renderPhaseNavigation();
+            renderWeekNavigation();
+            renderWeekDetails();
+            updateTacticsChart();
+        }
+
+        document.addEventListener('DOMContentLoaded', renderAll);
+    </script>
+</body>
+</html>
+
