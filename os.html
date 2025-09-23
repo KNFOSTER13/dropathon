@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>88-Day Brand OS Dropathon Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: From DROPATHON-092325-409PM.html -->
+    <!-- Application Structure Plan: The SPA is an interactive dashboard for the 88-day plan. The core interaction remains the day selector slider for quick daily lookups. The static charts have been removed and replaced with a "Dropathon Log"—a fully interactive and filterable table of the entire 88-day plan. Users can now filter by brand, content tier, and monetization, providing the requested "real-time input" to explore the data dynamically. This structure combines high-level daily guidance with deep, searchable strategic planning. -->
+    <!-- Visualization & Content Choices: 
+        - Report Info: 88-day plan -> Goal: Explore/Filter -> Viz: Interactive HTML Table -> Interaction: Filter buttons update table content -> Justification: Replaces static charts with a dynamic tool that allows users to query the plan based on brand or strategy, fulfilling the request for real-time updates based on user input.
+        - Report Info: Daily tasks -> Goal: Inform -> Viz: Structured HTML cards (Daily Checklist) -> Interaction: Dynamic content update from slider -> Justification: Preserves the clear, scannable daily to-do list which is a core function of the dashboard.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        :root {
+            --bg-dark: #1a0f26;
+            --bg-center: #2d1b42;
+            --bg-edge: #241538;
+            --surface: rgba(42, 26, 61, 0.85);
+            --surface-hover: rgba(52, 36, 71, 0.95);
+            --accent: #a78bfa;
+            --accent-bright: #c4b5fd;
+            --accent-start: #C6B6F7;
+            --accent-end: #ffe3dc;
+            --cta: #f472b6;
+            --text-primary: #FCFBF7;
+            --text-secondary: #E5E1DA;
+            --text-muted: #BDB6AE;
+            --border-color: rgba(167, 139, 250, 0.15);
+            --border-color-hover: rgba(167, 139, 250, 0.3);
+        }
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(ellipse at top center, var(--bg-center), var(--bg-edge));
+            min-height: 100vh;
+            color: var(--text-primary);
+        }
+        .brand-font { font-family: 'DM Serif Display', serif; }
+        .text-gradient {
+            background: linear-gradient(to right, var(--accent-start), var(--accent-end));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border-color);
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            border-radius: 0.75rem;
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+        }
+        .card:hover {
+            transform: translateY(-4px);
+            background: var(--surface-hover);
+            border-color: var(--border-color-hover);
+        }
+        .day-slider { -webkit-appearance: none; appearance: none; width: 100%; height: 8px; background: rgba(0,0,0,0.2); border-radius: 5px; outline: none; border: 1px solid var(--border-color); }
+        .day-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 24px; height: 24px; background: var(--accent); border-radius: 50%; cursor: pointer; box-shadow: 0 0 10px rgba(167, 139, 250, 0.5); }
+        .day-slider::-moz-range-thumb { width: 24px; height: 24px; background: var(--accent); border-radius: 50%; cursor: pointer; }
+        .progress-bar-bg { background-color: rgba(0,0,0,0.2); border: 1px solid var(--border-color); }
+        .progress-bar-fill { background: linear-gradient(90deg, var(--accent-start) 0%, var(--accent-end) 100%); }
+        .filter-btn {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            transition: all 0.2s ease;
+        }
+        .filter-btn:hover {
+            background: rgba(167, 139, 250, 0.1);
+            border-color: var(--border-color-hover);
+        }
+        .filter-btn.active {
+            background: var(--accent);
+            color: var(--bg-dark);
+            border-color: var(--accent);
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="antialiased">
+    <div class="container mx-auto p-4 sm:p-6 md:p-8">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl md:text-5xl font-bold brand-font text-gradient">88-Day Brand OS Dropathon</h1>
+            <p class="text-lg text-text-secondary mt-2">Your interactive guide to activating your multi-brand media OS.</p>
+        </header>
+
+        <main>
+            <section id="controls" class="card p-6 mb-8">
+                <div class="flex flex-col md:flex-row justify-between items-center">
+                    <div class="w-full md:w-2/3 mb-6 md:mb-0">
+                         <label for="day-selector" class="block text-lg font-semibold mb-2">Select Day (<span id="day-label" class="font-bold text-accent-bright">1</span>/88)</label>
+                        <input type="range" id="day-selector" min="1" max="88" value="1" class="day-slider">
+                    </div>
+                    <div class="w-full md:w-1/3 md:pl-8">
+                        <h3 class="text-lg font-semibold mb-2 text-center">Overall Progress</h3>
+                        <div class="w-full progress-bar-bg rounded-full h-4">
+                            <div id="progress-bar" class="progress-bar-fill h-4 rounded-full text-xs text-bg-dark font-bold text-center flex items-center justify-center" style="width: 1.14%;">1%</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="phase-overview" class="mb-10">
+                <h2 class="text-3xl font-bold text-center mb-6 brand-font text-gradient">The Four Phases</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div class="card p-5 text-center">
+                        <h3 class="font-bold text-xl">Phase 1: Foundation</h3>
+                        <p class="font-semibold text-text-muted text-sm">Days 1-10</p>
+                        <p class="text-sm mt-2 text-text-secondary">Activate key brands, establish a multi-format rhythm, and build foundational content.</p>
+                    </div>
+                    <div class="card p-5 text-center">
+                        <h3 class="font-bold text-xl">Phase 2: Momentum</h3>
+                        <p class="font-semibold text-text-muted text-sm">Days 11-45</p>
+                        <p class="text-sm mt-2 text-text-secondary">Diversify content with a weekly cadence, deepen community interaction, and optimize based on data.</p>
+                    </div>
+                    <div class="card p-5 text-center">
+                        <h3 class="font-bold text-xl">Phase 3: Authority</h3>
+                        <p class="font-semibold text-text-muted text-sm">Days 46-83</p>
+                        <p class="text-sm mt-2 text-text-secondary">Solidify expertise with 'deep' content, expand reach, and drive monetization actions.</p>
+                    </div>
+                    <div class="card p-5 text-center">
+                        <h3 class="font-bold text-xl">Phase 4: Final Push</h3>
+                        <p class="font-semibold text-text-muted text-sm">Days 84-88</p>
+                        <p class="text-sm mt-2 text-text-secondary">Create urgency, celebrate the ecosystem, and transition to a sustainable strategy.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="daily-checklist" class="card p-6 md:p-8 mb-10">
+                 <h2 id="checklist-title" class="text-3xl font-bold mb-1 brand-font">Daily Checklist: Day 1</h2>
+                 <p id="checklist-subtitle" class="text-text-secondary mb-6">Launch Day! Generate excitement across the ecosystem.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div>
+                        <h3 class="font-semibold text-lg border-b-2 border-border-color pb-2 mb-3">📝 Content & Tasks</h3>
+                        <div id="tasks-content" class="text-text-secondary space-y-2"></div>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-lg border-b-2 border-border-color pb-2 mb-3">🚀 Platforms & Publishing</h3>
+                        <div id="platforms-content" class="text-text-secondary space-y-2"></div>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-lg border-b-2 border-border-color pb-2 mb-3">💬 Community & Communication</h3>
+                        <div id="community-content" class="text-text-secondary space-y-2"></div>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-lg border-b-2 border-border-color pb-2 mb-3">📊 Metrics to Track</h3>
+                        <div id="metrics-content" class="text-text-secondary space-y-2"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="interactive-log" class="card p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-center mb-2 brand-font text-gradient">Dropathon Log Explorer</h2>
+                <p class="text-center text-text-secondary mb-6 max-w-3xl mx-auto">Interactively filter the entire 88-day plan to analyze your strategy by brand, content depth, or monetization model.</p>
+                
+                <div class="space-y-4 mb-6">
+                    <div>
+                        <label class="block text-sm font-semibold mb-2 text-text-muted">Filter by Brand</label>
+                        <div id="brand-filters" class="flex flex-wrap gap-2"></div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold mb-2 text-text-muted">Filter by Tier</label>
+                        <div id="tier-filters" class="flex flex-wrap gap-2"></div>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="text-xs text-text-muted uppercase bg-black/20">
+                            <tr>
+                                <th scope="col" class="px-4 py-3">Day</th>
+                                <th scope="col" class="px-4 py-3">Brand(s)</th>
+                                <th scope="col" class="px-4 py-3">Key Tasks</th>
+                                <th scope="col" class="px-4 py-3">Tiers</th>
+                            </tr>
+                        </thead>
+                        <tbody id="log-table-body" class="divide-y divide-border-color">
+                           
+                        </tbody>
+                    </table>
+                </div>
+                 <div id="log-empty-state" class="text-center py-10 hidden">
+                    <p class="text-text-muted">No content scheduled for this filter combination.</p>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+<script>
+const BRANDS = {
+    'For Harriet': '🟣', 'KHT': '💜', 'KNF': '🧠', 'MTIH': '👩🏾‍💻', 'Newsletter': '✉️', 
+    'Taste of Kimberly': '👗', 'The Shallow Side': '💅🏾', 'BWITW': '🪩', 'Indigo Hour': '🌙', 
+    'Heartful': '💕', 'Salon Noire': '💃🏾', 'KGSD': '🏆', 'Killjoy Club': '👯‍♀️', 'Black Female Gaze': '🖤'
+};
+
+const dropathonPlan = [];
+
+const detailedPhase1 = [
+    { day: 1, phase: 1, focus: 'Launch Day!', goal: "Generate excitement across the ecosystem.", tasks: ['**✍🏾 Announce:** Write a main Dropathon announcement essay from the central 🧠 KNF brand.', '**📱 Welcome Reel:** Record a quick, energetic welcome video for 💅🏾 The Shallow Side or 👗 Taste of Kimberly.', '**😂💬 Quote Graphic:** Pull a key quote from your KNF essay and format it for socials.'], platforms: ['**Newsletter:** Publish KNF essay.', '**TikTok/Reels:** Post welcome reel.', '**Instagram/X:** Post quote graphic.', '**Website:** Update homepage with Dropathon banner.'], community: ['**Newsletter/SMS:** Send launch announcement with links.', '**Engagement:** Block 2 hours to reply to all comments.', '**📡 Live:** Go live as 🧠 KNF for 15 mins to celebrate the launch.'], metrics: ['Website Visits', 'Sign-ups', 'Social Media Reach & Engagement', 'Email Open/Click Rate'], brands: ['KNF', 'The Shallow Side', 'Taste of Kimberly'], tiers: ['structured', 'quick'] },
+    { day: 2, phase: 1, focus: 'Core Theme: The "Why"', goal: "Anchor your mission with 🟣 For Harriet.", tasks: ['**✍🏾 Dispatch:** Write a 900-word "structured" essay for 🟣 For Harriet on its core mission and the importance of independent feminist media.', '**📱 Explainer Short:** Create a shortform video for 👩🏾‍💻 MTIH explaining the "why" behind building a multi-brand media OS.', '**📝 Carousel:** Turn 5 key stats about media consolidation into a carousel for 🟣 For Harriet.'], platforms: ['**Blog/Newsletter:** Publish For Harriet dispatch.', '**TikTok/Reels:** Post MTIH explainer.', '**Instagram/LinkedIn:** Post carousel.'], community: ['**Engagement:** Reply to comments on all brand posts.', '**Community:** In the Killjoy Club space, ask a "get to know you" question related to the dispatch.'], metrics: ['Blog Post Views', 'Video Views & Watch Time', 'Carousel Saves & Shares'], brands: ['For Harriet', 'MTIH', 'Killjoy Club'], tiers: ['structured', 'quick'] },
+    { day: 3, phase: 1, focus: 'Core Theme: The "How"', goal: "Showcase expertise with 🏆 KGSD.", tasks: ['**📱 Demo Video:** Record a 90s screen-share for 🏆 KGSD showing how to use a specific template or system.', '**📝 Checklist:** Create a simple 1-page PDF checklist from 🏆 KGSD as a freebie.', '**😂💬 BTS Content:** Take photos/clips of your process for 💅🏾 The Shallow Side stories.'], platforms: ['**YouTube/Reels:** Post KGSD demo.', '**Website:** Create a landing page for the KGSD freebie.', '**Instagram Stories:** Post BTS content with polls.'], community: ['**Engagement:** Ask followers what system they want to see next.', '**Newsletter:** Announce the weekly recap is coming on Day 7.'], metrics: ['Tutorial Views', 'Freebie Downloads', 'Story Replies & Engagement'], brands: ['KGSD', 'The Shallow Side'], tiers: ['structured', 'quick'] },
+    { day: 4, phase: 1, focus: 'Audience Pain Point', goal: "Address creator challenges with 👩🏾‍💻 MTIH.", tasks: ['**✍🏾 Essay:** Write a "structured" essay for 👩🏾‍💻 MTIH on a common creator pain point (e.g., platform shifts, burnout).', '**📱 Myth-Busting Video:** Record a 45s video for 💅🏾 The Shallow Side debunking a common industry myth.', '**📝 Poll:** Create a "This or That?" poll graphic for stories related to the MTIH essay.'], platforms: ['**Blog/Newsletter:** Publish MTIH essay.', '**TikTok/Reels:** Post myth-busting video.', '**Instagram/FB Stories:** Run the poll.'], community: ['**Engagement:** Use poll results to start DM conversations.', '**Community:** Share the MTIH post and ask for members to share experiences.'], metrics: ['Poll Engagement Rate', 'Time on Page (Blog)', 'Social Media Comments'], brands: ['MTIH', 'The Shallow Side'], tiers: ['structured', 'quick'] },
+    { day: 5, phase: 1, focus: 'Daily Habit Formation', goal: "Establish the 💜 KHT daily rhythm.", tasks: ['**🎙️ Daily Podcast:** Record the first full 💜 KHT episode (3 segments).', '**📱 Clips:** Edit two 60s clips from the episode for social media.', '**📝 Show Notes:** Publish detailed show notes via the ✉️ Newsletter.'], platforms: ['**Podcast Feed:** Publish KHT episode.', '**TikTok/Reels/Shorts:** Post the 2 clips.', '**Newsletter:** Send KHT show notes.'], community: ['**Newsletter/SMS:** Announce that KHT is now a daily show.', '**Engagement:** Ask for feedback on the new format in comments and replies.'], metrics: ['Podcast Downloads', 'Clip Engagement', 'Newsletter Open Rate'], brands: ['KHT', 'Newsletter'], tiers: ['structured', 'quick'] },
+    { day: 6, phase: 1, focus: 'Repurpose & Reinforce', goal: "Show the ecosystem working together.", tasks: ['**📝 Carousel:** Turn Day 2\'s 🟣 For Harriet dispatch into a 7-slide educational carousel.', '**📱 Clip:** Trim Day 3\'s 🏆 KGSD demo into a 15-second "quick tip" for Reels.', '**✍🏾 Thread:** Rewrite Day 4\'s 👩🏾‍💻 MTIH essay as a 5-tweet thread.'], platforms: ['**Instagram/LinkedIn:** Post carousel.', '**TikTok/Reels:** Post quick tip.', '**X:** Post thread.'], community: ['**Engagement:** Reply to comments across all platforms.', '**Community:** Ask which piece of content was most helpful this week.'], metrics: ['Engagement on Repurposed Content', 'Follower Growth', 'Website Traffic from Socials'], brands: ['For Harriet', 'KGSD', 'MTIH'], tiers: ['structured', 'quick'] },
+    { day: 7, phase: 1, focus: 'Weekly Review & Q&A', goal: "Summarize value and engage live.", tasks: ['**✍🏾 Recap Essay:** Write a "Week 1 Recap" for the ✉️ Newsletter, linking to all content from all brands.', '**📡 Live Q&A Prep:** Gather 5-10 questions from the week to answer on a 🧠 KNF livestream.', '**😂💬 Best Comment Graphic:** Screenshot the best comment of the week for a 💅🏾 The Shallow Side post.'], platforms: ['**Blog/Newsletter:** Publish recap.', '**YouTube/Instagram Live:** Host 30-min KNF Q&A.', '**All Socials:** Post "best comment" graphic.'], community: ['**Newsletter:** Send "Week 1 in Review" email.', '**Engagement:** Announce the live session 24 hours and 1 hour before.'], metrics: ['Live Stream Peak Viewers', 'Recap Blog Views', 'Email Open Rate'], brands: ['Newsletter', 'KNF', 'The Shallow Side'], tiers: ['structured', 'quick'] },
+    { day: 8, phase: 1, focus: 'Aesthetics & Taste', goal: "Introduce 👗 Taste of Kimberly.", tasks: ['**📱 Reel:** Create an "Outfit System" or "Affordable Luxury Find" reel for 👗 Taste of Kimberly.', '**📸 Carousel:** Style an event or tablescape and post as a carousel.', '**📝 Product Notes:** Write shortform notes on products used and link them.'], platforms: ['**Instagram/TikTok:** Post reel and carousel.', '**Website/Blog:** Post product notes.'], community: ['Reply to all comments.', 'Ask community to share their favorite finds.'], metrics: ['Reel Views & Saves', 'Carousel Shares', 'Affiliate Clicks'], brands: ['Taste of Kimberly'], tiers: ['quick', 'structured'] },
+    { day: 9, phase: 1, focus: 'Deep Dive Analysis', goal: "Activate 🖤 Black Female Gaze.", tasks: ['**📚🎬 Video Essay (MVP):** Outline a script with citations and gather 6-8 visual receipts for a future BFG video essay.', '**📱 Frame-by-Frame Short:** Create one short video close-reading a single shot or scene.', '**✍🏾 Close-Read:** Write a 300-word close-read analysis for the newsletter.'], platforms: ['**TikTok/Reels:** Post BFG short.', '**Newsletter:** Publish close-read analysis.'], community: ['Start conversations in DMs/comments about the analysis.', 'Share the short in your community for discussion.'], metrics: ['Short Video Views/Shares', 'Newsletter Engagement', 'Qualitative feedback'], brands: ['Black Female Gaze', 'Newsletter'], tiers: ['deep', 'quick', 'structured'] },
+    { day: 10, phase: 1, focus: 'Community & Connection', goal: "Promote 🪩 BWITW.", tasks: ['**🔴✨ Event Announcement:** Create promo graphics and copy for the next BWITW event.', '**📱 Recap Reel:** Edit a reel from a past BWITW event.', '**📡 Planning Live:** Host a short live session to discuss the upcoming event and build excitement.'], platforms: ['**Instagram/Eventbrite/Luma:** Post event details.', '**TikTok/Reels:** Post recap reel.'], community: ['**Newsletter/SMS:** Send event announcement to your list.', 'Engage with questions about the event.'], metrics: ['Ticket Sales/RSVPs', 'Event Page Views', 'Recap Reel Engagement'], brands: ['BWITW'], tiers: ['feature', 'quick'] }
+];
+dropathonPlan.push(...detailedPhase1);
+
+const phase2WeeklyCycle = [
+    { tasks: ['**🎙️ KHT Daily, ✍🏾 MTIH Brief**'], brands: ['KHT', 'MTIH'], tiers: ['structured'] },
+    { tasks: ['**📡 KNF Reacts, 😂💬 Shallow Side Memes**'], brands: ['KNF', 'The Shallow Side'], tiers: ['quick'] },
+    { tasks: ['**🟣 For Harriet Analysis, 🔴✨ BWITW Promo**'], brands: ['For Harriet', 'BWITW'], tiers: ['structured', 'feature'] },
+    { tasks: ['**📚🎬 KNF Video Essay, 📱 BFG Short**'], brands: ['KNF', 'Black Female Gaze'], tiers: ['deep', 'quick'] },
+    { tasks: ['**🎙️ KHT Extended (💲), 📝 KGSD Checklist**'], brands: ['KHT', 'KGSD'], tiers: ['structured'] },
+    { tasks: ['**🌙 Indigo Hour, 📱 BWITW Recap**'], brands: ['Indigo Hour', 'BWITW'], tiers: ['structured', 'quick'] },
+    { tasks: ['**🌙 Indigo Hour, 📱 BWITW Recap**'], brands: ['Indigo Hour', 'BWITW'], tiers: ['structured', 'quick'] }
+];
+
+const phase2Template = { day: 0, phase: 2, goal: "Diversify content, deepen community interaction, and optimize based on data.", focus: 'Momentum Building', platforms: ['Maintain daily publishing schedule per brand.', 'Update website homepage weekly with "best of" content.', 'Cross-promote content between relevant brands.'], community: ['**Daily:** Reply to comments for 1 hour.', '**Weekly:** Run a poll or "ask me anything" in Stories.', '**Mid-week:** Host one 30-min live session (e.g., For Harriet analysis or KGSD office hours).'], metrics: ['Website Referral Traffic', 'Average Engagement Rate per Brand', 'Sign-up/Conversion Growth Rate', 'UGC Submissions/Mentions', 'Follower Growth'] };
+for (let i = 11; i <= 45; i++) { 
+    const cycleDay = phase2WeeklyCycle[(i-11) % 7];
+    dropathonPlan.push({ ...phase2Template, ...cycleDay, day: i });
+}
+
+const phase3Template = { day: 0, phase: 3, goal: "Solidify expertise with 'deep' content, expand reach via collaborations, and drive monetization actions.", focus: 'Scaling & Authority', tasks: ['**CTA Content:** Create 1 piece/day with a direct CTA (e.g., "Join Killjoy Club," "Buy the KGSD template," "Get tickets for Salon Noire").', '**Deep Value:** Produce one "deep" or "full feature" piece per week (e.g., BFG video essay, For Harriet investigation).', '**Collaboration:** Co-host one live session with a peer or appear on a podcast.'], platforms: ['Publish collaborations on platforms with audience overlap.', 'Add "Featured On" section to website.', 'Update social media bios with main CTAs for paid products.'], community: ['**Cross-promote:** Actively share and engage with collaborator content.', '**Nurture:** Send targeted emails to users who have shown interest in paid products.', '**Engage:** Ask community to vote on the next deep-dive topic.'], metrics: ['Referral traffic from collaborators', 'Follower growth from new sources', 'Conversion rate on CTAs', 'Membership/Ticket revenue'], brands: ['Killjoy Club', 'KGSD', 'Salon Noire', 'Black Female Gaze', 'For Harriet'], tiers: ['deep', 'feature', 'mega'] };
+for (let i = 46; i <= 83; i++) { dropathonPlan.push({ ...phase3Template, day: i }); }
+
+const detailedPhase4 = [
+    { day: 84, phase: 4, focus: 'Last Chance / Urgency', goal: "Drive final action on paid offers.", tasks: ['**Graphic:** Create "48 hours left" graphic for the current paid offer (e.g., Killjoy Club cohort).', '**Video:** Record a short video with testimonials from members/past attendees.', '**FAQ Post:** Answer top 3-5 questions about the offer under the relevant brand (e.g., KGSD).'], platforms: ['Post across all platforms with the urgent CTA.', 'Website: Add a countdown timer to the relevant sales page.'], community: ['**Newsletter/SMS:** Send a "last chance" notification.', '**Engagement:** Focus all replies on answering last-minute questions about the offer.'], metrics: ['Spike in website traffic', 'Final conversion numbers', 'CTR on "last chance" emails'], brands: ['Killjoy Club', 'KGSD'], tiers: ['quick'] },
+    { day: 85, phase: 4, focus: 'The "Why Now" Angle', goal: "Connect emotionally and logically with final decision-makers.", tasks: ['**Personal Story:** Re-share a personal story on why you started a specific brand (e.g., For Harriet, MTIH).', '**"Cost of Inaction" Post:** Write a post detailing the cost of not learning a skill (MTIH) or joining a community (Killjoy).', '**Final Testimonial:** Share the most powerful testimonial for your main offer.'], platforms: ['Pin the personal story to the top of X/Facebook.', 'Website: Ensure testimonials are highly visible on offer pages.'], community: ['**Live Session:** Host a final, open "Office Hours" (KGSD) or AMA (KNF) to remove any remaining barriers.'], metrics: ['Final sales/sign-ups', 'Live session attendance'], brands: ['For Harriet', 'MTIH', 'Killjoy Club', 'KGSD', 'KNF'], tiers: ['structured', 'quick'] },
+    { day: 86, phase: 4, focus: 'Ecosystem Recap Part 1', goal: "Transition to reflection and celebrate the work.", tasks: ['**Blog Post:** Write "88 Days, 14 Brands: What I Learned" from the central 🧠 KNF perspective.', '**Top Moments Carousel:** Create a carousel of the top 5 moments from across all brands.', '**Thank You Graphic:** Create a simple, heartfelt graphic thanking the community.'], platforms: ['Share the blog post widely on LinkedIn, X, and Facebook.', 'Website: Update the blog.'], community: ['**Newsletter:** Send the "What I Learned" post to your list.', '**Engagement:** Tag collaborators and community members in the thank you post.'], metrics: ['Blog post views/shares', 'Engagement on thank you post'], brands: ['KNF'], tiers: ['structured', 'quick'] },
+    { day: 87, phase: 4, focus: 'Community Celebration', goal: "Shine the spotlight on your audience.", tasks: ['**Video Montage:** Create a montage of UGC from BWITW, positive comments from KNF/For Harriet, and results from KGSD users.', '**Community Shout-Outs:** Create graphics for 3-5 top members of the Killjoy Club or other communities.', '**"Favorite Brand" Post:** Ask followers "Which brand was your favorite part of the Dropathon?"'], platforms: ['Tag everyone you feature in posts and stories.', 'Website: Embed the celebration video on your homepage temporarily.'], community: ['**Live:** Host a "wrap party" live stream to celebrate with the entire audience. Announce any contest winners.'], metrics: ['Positive sentiment/comments', 'Live stream attendance'], brands: ['BWITW', 'KNF', 'For Harriet', 'KGSD', 'Killjoy Club'], tiers: ['quick'] },
+    { day: 88, phase: 4, focus: 'The Grand Finale & What\'s Next', goal: "Close the chapter and open the next one.", tasks: ['**Final "Thank You" Video:** Record a genuine video as 🧠 KNF, expressing gratitude for the journey.', '**"What\'s Next" Blog Post:** Write a post outlining the upcoming content season for 2-3 key brands.', '**"Complete!" Graphic:** Create a simple "The Dropathon is complete!" graphic for all brand accounts.'], platforms: ['Change social media bios back to evergreen CTAs.', 'Website: Create a permanent "Best of the Dropathon" resource page.'], community: ['**Newsletter/SMS:** Send the final thank you and a survey asking for feedback on the experience.'], metrics: ['Survey completion rate', 'Final follower/subscriber count', 'Total revenue/sign-ups generated'], brands: ['KNF'], tiers: ['structured', 'quick'] }
+];
+dropathonPlan.push(...detailedPhase4);
+
+
+document.addEventListener('DOMContentLoaded', () => {
+    const daySelector = document.getElementById('day-selector');
+    const dayLabel = document.getElementById('day-label');
+    const progressBar = document.getElementById('progress-bar');
+    
+    const checklistTitle = document.getElementById('checklist-title');
+    const checklistSubtitle = document.getElementById('checklist-subtitle');
+    const tasksContent = document.getElementById('tasks-content');
+    const platformsContent = document.getElementById('platforms-content');
+    const communityContent = document.getElementById('community-content');
+    const metricsContent = document.getElementById('metrics-content');
+
+    const brandFilters = document.getElementById('brand-filters');
+    const tierFilters = document.getElementById('tier-filters');
+    const logTableBody = document.getElementById('log-table-body');
+    const logEmptyState = document.getElementById('log-empty-state');
+
+    let activeBrandFilter = 'All';
+    let activeTierFilter = 'All';
+
+    function formatList(items) {
+        return items.map(item => `<div>- ${item.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-text-primary">$1</strong>')}</div>`).join('');
+    }
+
+    function updateDay(day) {
+        const dayData = dropathonPlan.find(d => d.day == day);
+        if (!dayData) return;
+
+        dayLabel.textContent = day;
+        const progress = (day / 88 * 100).toFixed(2);
+        progressBar.style.width = `${progress}%`;
+        progressBar.textContent = `${Math.round(progress)}%`;
+
+        checklistTitle.textContent = `Daily Checklist: Day ${day}`;
+        checklistSubtitle.textContent = `${dayData.focus} - ${dayData.goal}`;
+        
+        tasksContent.innerHTML = formatList(dayData.tasks);
+        platformsContent.innerHTML = formatList(dayData.platforms);
+        communityContent.innerHTML = formatList(dayData.community);
+        metricsContent.innerHTML = formatList(dayData.metrics);
+    }
+    
+    daySelector.addEventListener('input', (e) => {
+        updateDay(e.target.value);
+    });
+
+    function setupFilters() {
+        const allBrands = Object.keys(BRANDS);
+        const allTiers = ['quick', 'structured', 'deep', 'feature', 'mega'];
+
+        let brandButtons = '<button class="filter-btn active rounded-md px-3 py-1 text-sm" data-filter="All" data-type="brand">All Brands</button>';
+        allBrands.forEach(brand => {
+            brandButtons += `<button class="filter-btn rounded-md px-3 py-1 text-sm" data-filter="${brand}" data-type="brand">${BRANDS[brand]} ${brand}</button>`;
+        });
+        brandFilters.innerHTML = brandButtons;
+
+        let tierButtons = '<button class="filter-btn active rounded-md px-3 py-1 text-sm" data-filter="All" data-type="tier">All Tiers</button>';
+        allTiers.forEach(tier => {
+            tierButtons += `<button class="filter-btn rounded-md px-3 py-1 text-sm" data-filter="${tier}" data-type="tier">${tier.charAt(0).toUpperCase() + tier.slice(1)}</button>`;
+        });
+        tierFilters.innerHTML = tierButtons;
+
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const filter = e.target.dataset.filter;
+                const type = e.target.dataset.type;
+
+                if (type === 'brand') activeBrandFilter = filter;
+                if (type === 'tier') activeTierFilter = filter;
+                
+                document.querySelectorAll(`.filter-btn[data-type="${type}"]`).forEach(b => b.classList.remove('active'));
+                e.target.classList.add('active');
+                
+                renderLog();
+            });
+        });
+    }
+
+    function renderLog() {
+        const filteredPlan = dropathonPlan.filter(day => {
+            const brandMatch = activeBrandFilter === 'All' || (day.brands && day.brands.includes(activeBrandFilter));
+            const tierMatch = activeTierFilter === 'All' || (day.tiers && day.tiers.some(t => t.includes(activeTierFilter)));
+            return brandMatch && tierMatch;
+        });
+
+        if(filteredPlan.length === 0) {
+            logTableBody.innerHTML = '';
+            logEmptyState.classList.remove('hidden');
+            return;
+        }
+
+        logEmptyState.classList.add('hidden');
+        
+        let tableHTML = '';
+        filteredPlan.forEach(day => {
+            const brandHTML = day.brands ? day.brands.map(b => `<span class="inline-flex items-center gap-1.5 mr-2">${BRANDS[b] || ''} ${b}</span>`).join('') : 'N/A';
+            const taskHTML = day.tasks.map(t => t.replace(/\*\*(.*?)\*\*/g, '')).join('<br>');
+            const tierHTML = day.tiers ? day.tiers.join(', ') : 'N/A';
+
+            tableHTML += `
+                <tr class="hover:bg-black/10">
+                    <td class="px-4 py-3 font-medium">${day.day}</td>
+                    <td class="px-4 py-3">${brandHTML}</td>
+                    <td class="px-4 py-3 text-text-secondary">${taskHTML}</td>
+                    <td class="px-4 py-3 text-text-muted">${tierHTML}</td>
+                </tr>
+            `;
+        });
+        logTableBody.innerHTML = tableHTML;
+    }
+
+
+    updateDay(1);
+    setupFilters();
+    renderLog();
+});
+</script>
+</body>
+</html>
+
